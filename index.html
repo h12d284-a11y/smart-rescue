@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🩸 스마트 레스큐 (Smart Rescue) | BT×DS 저혈당 쇼크 예측·대응 플랫폼</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Safety & Prototype Disclaimer -->
+    <div class="disclaimer-bar">
+      <span>⚠️</span>
+      <div>
+        <strong>연구·교육 및 사업 기획 시연용 프로토타입</strong> · 이 웹앱은 임상적으로 검증된 의료기기가 아니며 실제 저혈당 진단, 혈당 예측 또는 응급 의료 판단·처치에 절대 사용할 수 없습니다.
+      </div>
+    </div>
+
+    <!-- Hero Header -->
+    <header class="hero-card">
+      <div>
+        <div class="hero-badge">🧬 BT × 📊 DS 융합 · 소아 1형 당뇨 안심 케어</div>
+        <h1 class="hero-title">🩸 스마트 레스큐 (Smart Rescue)</h1>
+        <p class="hero-subtitle">
+          바늘 없는 초저가 스마트 하이드로겔 패치와 AI 동적 보정·시계열 예측으로 저혈당 쇼크를 15분 전에 예측하고,
+          주변인의 터치 한 번으로 생명을 구하는 플랫폼 시뮬레이터입니다.
+        </p>
+      </div>
+      <div class="hero-status-pill">
+        <div class="hero-status-label">실시간 AI 쇼크 예측 상태</div>
+        <div class="hero-status-main" id="hero-status-text">🟢 정상 안정</div>
+        <div style="font-size: 0.78rem; color: #cbd5e1; margin-top: 4px;" id="hero-status-sub">
+          +15분 예측 혈당 계산 중...
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Navigation Tabs -->
+    <nav class="nav-tabs" role="tablist">
+      <button class="tab-btn active" data-tab="tab-ds" onclick="switchTab('tab-ds', this)">
+        📊 실시간 모니터링 &amp; 15분 쇼크 예측 (DS)
+      </button>
+      <button class="tab-btn" data-tab="tab-bt" onclick="switchTab('tab-bt', this)">
+        🩹 무침 패치 &amp; 오토-레스큐 체험 (BT)
+      </button>
+      <button class="tab-btn" data-tab="tab-biz" onclick="switchTab('tab-biz', this)">
+        🚀 사업 기획서 &amp; IR 브리핑
+      </button>
+    </nav>
+
+    <!-- ==================== TAB 1: DS DASHBOARD ==================== -->
+    <section id="tab-ds" class="tab-panel active">
+      <div id="error-box" class="error-banner"></div>
+
+      <!-- Scenario & CSV Upload Controls -->
+      <div class="card">
+        <div class="controls-bar">
+          <div>
+            <div class="section-title">🎛️ 시나리오 시뮬레이션 &amp; CSV 데이터 입력</div>
+            <div class="section-sub">가상 환아(9세, 1형 당뇨) 시나리오를 선택하거나 직접 CSV 파일을 업로드해 분석할 수 있습니다.</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn active-scenario" id="btn-sc-normal" onclick="loadScenario('normal')">🟢 정상 안정</button>
+            <button class="btn" id="btn-sc-caution" onclick="loadScenario('caution')">🟡 완만 하강</button>
+            <button class="btn btn-danger-outline" id="btn-sc-shock" onclick="loadScenario('shock')">🚨 15분 뒤 쇼크 위험</button>
+          </div>
+        </div>
+
+        <div class="upload-strip">
+          <div>
+            <strong style="font-size: 0.9rem;">📂 CSV 파일 업로드</strong>
+            <span style="font-size: 0.82rem; color: var(--text-light); margin-left: 6px;">
+              필수 열: <code>timestamp</code>, <code>glucose_mg_dl</code> · 선택 열: <code>heart_rate_bpm</code>, <code>skin_conductance</code>
+            </span>
+            <div id="file-status" style="font-size: 0.82rem; color: var(--indigo); margin-top: 4px; font-weight: 600;"></div>
+          </div>
+          <div class="btn-group">
+            <label class="btn btn-indigo" for="file-input">📁 CSV 선택</label>
+            <input type="file" id="file-input" class="file-input" accept=".csv">
+            <button class="btn" onclick="downloadProcessedCSV()">📥 정리된 CSV 다운로드</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Risk Alert Banner -->
+      <div id="risk-alert-box" class="alert-box alert-safe">
+        <div>
+          <strong id="risk-alert-title">🟢 현재 혈당 추세가 안정적입니다.</strong>
+          <div id="risk-alert-desc" style="font-size: 0.85rem; margin-top: 2px;"></div>
+        </div>
+        <button id="btn-jump-rescue" class="btn btn-primary" style="display: none;" onclick="jumpToRescueTab()">
+          🩹 오토-레스큐 대응 시뮬레이션 이동 →
+        </button>
+      </div>
+
+      <!-- 4 Key Metrics -->
+      <div class="grid-4" style="margin-bottom: 18px;">
+        <div class="metric-card">
+          <div class="metric-label">보정 후 현재 혈당</div>
+          <div class="metric-val" id="metric-glucose">-</div>
+          <div class="metric-sub" id="metric-glucose-raw">원시 하이드로겔 값: -</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">최근 혈당 변화율</div>
+          <div class="metric-val" id="metric-slope">-</div>
+          <div class="metric-sub">단위: mg/dL/min (하강 기울기)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">AI +15분 예측 혈당 (데모)</div>
+          <div class="metric-val" id="metric-pred15">-</div>
+          <div class="metric-sub" id="metric-pred-note">시계열 추세·가속도 반영</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">분석 기록 수</div>
+          <div class="metric-val" id="metric-count">-</div>
+          <div class="metric-sub" id="metric-data-source">가상 시나리오 데이터</div>
+        </div>
+      </div>
+
+      <!-- BT x DS Dynamic Calibration Simulator -->
+      <div class="calibration-panel">
+        <div class="section-header" style="margin-bottom: 12px;">
+          <div>
+            <div class="section-title" style="font-size: 1rem;">🧠 DS 개인 맞춤형 동적 보정 (Dynamic Calibration)</div>
+            <div class="section-sub">피부 두께·체온·땀(피부 전도도) 노이즈로 인한 무침 패치 오차를 AI가 역추적 보정하는 과정을 조절해 보세요.</div>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="chk-calibration" checked onchange="renderDashboard()">
+            AI 동적 보정 적용 (해제 시 미보정 원시값 비교)
+          </label>
+        </div>
+
+        <div class="grid-3">
+          <div class="slider-item">
+            <label><span>표피 두께 보정</span><span id="val-thickness">1.2 mm</span></label>
+            <input type="range" id="slider-thickness" min="0.8" max="2.0" step="0.1" value="1.2" oninput="onCalibrationChange()">
+          </div>
+          <div class="slider-item">
+            <label><span>피부 온도</span><span id="val-temp">36.5 °C</span></label>
+            <input type="range" id="slider-temp" min="34.5" max="38.5" step="0.1" value="36.5" oninput="onCalibrationChange()">
+          </div>
+          <div class="slider-item">
+            <label><span>수분·땀 보정 가중치</span><span id="val-sweat">1.00×</span></label>
+            <input type="range" id="slider-sweat" min="0.6" max="1.4" step="0.05" value="1.0" oninput="onCalibrationChange()">
+          </div>
+        </div>
+      </div>
+
+      <!-- Glucose Time Series + 15min Forecast Chart -->
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <div class="section-title">📈 혈당 시계열 및 +15분 쇼크 예측 곡선</div>
+            <div class="section-sub">70 mg/dL 이하(저혈당 주의), 55 mg/dL 이하(급성 쇼크 위험선) 기준 표시</div>
+          </div>
+          <span style="font-size: 0.8rem; color: var(--text-light);">차트에 마우스를 올리면 상세 수치 확인</span>
+        </div>
+
+        <div class="chart-legend">
+          <div class="legend-item"><span class="legend-swatch" style="background:#e11d48;"></span> AI 보정 혈당 (mg/dL)</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:#94a3b8;"></span> 미보정 원시 센서값</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:#4f46e5;"></span> +15분 AI 예측 추세</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:#f59e0b;"></span> 저혈당 주의선 (70) / 쇼크 위험선 (55)</div>
+        </div>
+
+        <div class="chart-wrapper">
+          <canvas id="glucoseCanvas"></canvas>
+          <div id="glucoseTooltip" class="chart-tooltip"></div>
+        </div>
+      </div>
+
+      <!-- Optional Sensors Chart -->
+      <div class="card" id="sensor-container" style="display: none;">
+        <div class="section-header">
+          <div>
+            <div class="section-title">💓 추가 생체 센서 (심박수 &amp; 피부 전도도)</div>
+            <div class="section-sub">저혈당 전조 시 교감신경 활성화로 인한 빈맥(심박수 상승) 및 식은땀(피부 전도도 상승)을 함께 탐지합니다.</div>
+          </div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item"><span class="legend-swatch" style="background:#2563eb;"></span> 심박수 (heart_rate_bpm)</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:#10b981;"></span> 피부 전도도 (skin_conductance, μS)</div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="sensorCanvas"></canvas>
+          <div id="sensorTooltip" class="chart-tooltip"></div>
+        </div>
+      </div>
+
+      <!-- Recent Records Table -->
+      <div class="card">
+        <div class="section-header">
+          <div class="section-title">📋 최근 생체 기록 (최대 20건)</div>
+          <div class="section-sub" id="status-caption">시나리오 데이터를 표시 중입니다.</div>
+        </div>
+        <div class="table-container">
+          <table>
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: BT PATCH & AUTO-RESCUE ==================== -->
+    <section id="tab-bt" class="tab-panel">
+      <div class="grid-2">
+        <!-- Smart Hydrogel Patch Visual -->
+        <div class="card">
+          <div class="section-header">
+            <div>
+              <div class="section-title">🩹 스마트 하이드로겔 무침 패치 반응</div>
+              <div class="section-sub">전자 칩 없이 혈당 농도에 따라 하이드로겔이 물리적으로 팽창·수축하며 색상이 변합니다.</div>
+            </div>
+          </div>
+
+          <div class="patch-stage">
+            <div class="patch-outer" id="patch-outer">
+              <div class="hydrogel-core" id="hydrogel-core">
+                <span id="patch-glucose-text">105</span>
+                <span style="font-size: 0.72rem; font-weight: 500;">mg/dL</span>
+              </div>
+              <div class="patch-chip-note" id="patch-state-label">정상 범위 (안정 팽창)</div>
+            </div>
+
+            <div style="width: 100%; max-width: 360px; margin-top: 8px;">
+              <div class="slider-item">
+                <label>
+                  <span>혈당 시뮬레이션 조절</span>
+                  <span id="patch-slider-val">105 mg/dL</span>
+                </label>
+                <input type="range" id="patch-glucose-slider" min="40" max="200" step="1" value="105" oninput="updatePatchVisual(this.value)">
+              </div>
+              <button class="btn" style="margin-top: 10px; width: 100%; justify-content: center;" onclick="syncPatchWithDashboard()">
+                🔄 현재 DS 대시보드 마지막 혈당과 동기화
+              </button>
+            </div>
+          </div>
+
+          <ul class="bullet-list" style="margin-top: 16px;">
+            <li><strong>통증 제로(No-needle):</strong> 머리카락 1/10 두께 미세 구조체로 진피층 통증 신경을 건드리지 않고 표피층 조직간액(ISF)만 측정합니다.</li>
+            <li><strong>1/5 초저가 소모품:</strong> 일회용 패치 내부의 화학 효소·전자 칩을 제거하고 재사용 리더기와 분리해 연간 유지비를 대폭 절감합니다.</li>
+          </ul>
+        </div>
+
+        <!-- Glucagon Auto-Rescue Patch -->
+        <div class="card">
+          <div class="section-header">
+            <div>
+              <div class="section-title">🚨 글루카곤 오토-레스큐 응급 대응 체험</div>
+              <div class="section-sub">학교·놀이터 등에서 환아가 의식을 잃었을 때, 교사나 친구가 버튼 한 번으로 안전하게 대처합니다.</div>
+            </div>
+          </div>
+
+          <div class="rescue-device">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 0.82rem; color: #94a3b8; font-weight: 700;">SMART RESCUE AUTO-PATCH</span>
+              <span id="rescue-badge" style="font-size: 0.78rem; padding: 3px 10px; border-radius: 999px; background: #334155; color: #e2e8f0;">대기 중</span>
+            </div>
+
+            <div class="phone-alert-preview" id="guardian-alert-box">
+              <div style="font-weight: 700; color: #fda4af; margin-bottom: 4px;">📱 보호자(최윤서 님) 연동 알림 미리보기</div>
+              <div id="guardian-alert-msg">현재 환아 상태가 정상 범위입니다. 이상 하강 감지 시 15분 전 자동 푸시 알람이 전송됩니다.</div>
+            </div>
+
+            <button id="btn-auto-rescue" class="rescue-btn" onclick="triggerAutoRescue()">
+              🆘 터치 1회 글루카곤 오토-레스큐 작동 (시뮬레이션)
+            </button>
+
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: #cbd5e1; margin-bottom: 6px;">
+                <span>건조 분말 글루카곤 마이크로니들 흡수 진행률 (3초)</span>
+                <span id="rescue-progress-text">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="rescue-progress-fill" class="progress-fill"></div>
+              </div>
+            </div>
+
+            <div id="rescue-log" style="font-size: 0.84rem; color: #a7f3d0; min-height: 24px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: BUSINESS PLAN & IR ==================== -->
+    <section id="tab-biz" class="tab-panel">
+      <!-- Persona -->
+      <div class="card">
+        <span class="pill-tag pill-red">1. 핵심 타겟 페르소나</span>
+        <div class="section-title" style="margin-bottom: 8px;">👤 최윤서 (38세, 가명) · 9세 소아 1형 당뇨 환아의 어머니</div>
+        <p style="font-size: 0.92rem; color: var(--text-muted); margin-bottom: 14px;">
+          “아이가 학교에 가거나 잠을 잘 때 갑자기 혈당이 추락해 쇼크가 올까 봐 매일 밤잠을 설치고 불안에 떱니다.” (프리랜서 디자이너 / 가구 월 소득 550만 원 선)
+        </p>
+        <div class="grid-2">
+          <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 12px; padding: 14px;">
+            <strong style="color: #9f1239; display: block; margin-bottom: 8px;">😣 기존 Pain Point (고충)</strong>
+            <ul class="bullet-list">
+              <li><strong>바늘 통증 &amp; 거부감:</strong> 매번 바늘을 찌르는 기존 CGM에 대한 아이의 통증 및 피부 발진</li>
+              <li><strong>고비용 부담:</strong> 1~2주마다 8~10만 원 교체 비용으로 연간 수백만 원 고정 지출</li>
+              <li><strong>일반인 대처 불가:</strong> 학교에서 의식 소실 시 교사·주변인이 글루카곤 주사기를 직접 놓기 어려움</li>
+            </ul>
+          </div>
+          <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 14px;">
+            <strong style="color: #065f46; display: block; margin-bottom: 8px;">✨ 스마트 레스큐 가치 제안 (Value Proposition)</strong>
+            <ul class="bullet-list">
+              <li><strong>통증 제로 (No-needle):</strong> 머리카락 1/10 두께 미세 구조체로 무통증 ISF 센싱</li>
+              <li><strong>1/5 가격 실현:</strong> 전자 칩을 제거한 스마트 하이드로겔 패치로 비용 부담 대폭 완화</li>
+              <li><strong>터치식 응급 패치:</strong> 교사·친구가 버튼만 눌러 3초 만에 글루카곤 자동 투여</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- BT x DS Tech -->
+      <div class="grid-2">
+        <div class="card">
+          <span class="pill-tag pill-green">2-① 생명공학 (BT) 혁신</span>
+          <div class="section-title" style="margin-bottom: 10px;">초저가 무침 패치 &amp; 오토 인젝터</div>
+          <ul class="bullet-list">
+            <li><strong>글루코스 반응성 스마트 하이드로겔:</strong> 화학 효소·전자 칩 없이 혈당 농도에 따른 물리적 팽창·색 변화 활용</li>
+            <li><strong>표피층 미세 구조체:</strong> 진피층 통증 신경을 피하고 표피층 조직간액(ISF) 체액 데이터 확보</li>
+            <li><strong>글루카곤 오토-레스큐 패치:</strong> 아나필락시스 자가주사기 원리를 경량화해 3초 만에 건조 분말 글루카곤 흡수</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="pill-tag">2-② 데이터 과학 (DS) 혁신</span>
+          <div class="section-title" style="margin-bottom: 10px;">동적 오차 보정 &amp; 시계열 쇼크 예측</div>
+          <ul class="bullet-list">
+            <li><strong>개인 맞춤형 동적 보정:</strong> 피부 두께, 수분량, 체온, 땀 분비 데이터를 결합해 무침 센서 오차를 AI로 역추적 보정</li>
+            <li><strong>LSTM 시계열 혈당 추락 예측:</strong> 하강 곡선 기울기·속도를 분석해 15분 뒤 저혈당 쇼크 진입 여부를 선제 경보</li>
+            <li><strong>다중 생체 신호 융합:</strong> 심박수·피부 전도도 변화를 함께 추적하여 전조 증상 탐지 신뢰도 향상</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- BM & Roadmap -->
+      <div class="card">
+        <span class="pill-tag">3. 비즈니스 모델 (BM) &amp; 4. 사업화 전략</span>
+        <div class="section-title" style="margin-bottom: 8px;">데이터 플라이휠 &amp; 규제 단계별 진입 로드맵</div>
+
+        <div class="flywheel-bar">
+          <span class="flywheel-step">1. 초저가 패치 보급</span>
+          <span>➡️</span>
+          <span class="flywheel-step">2. 시계열 바이오 데이터 확보</span>
+          <span>➡️</span>
+          <span class="flywheel-step">3. AI 예측 알고리즘 고도화</span>
+          <span>➡️</span>
+          <span class="flywheel-step">4. B2B 제약·DTx 데이터 사업 확장</span>
+        </div>
+
+        <div class="grid-2" style="margin-top: 16px;">
+          <div>
+            <strong style="display: block; margin-bottom: 6px;">💰 수익 모델 (B2C + B2B)</strong>
+            <ul class="bullet-list">
+              <li><strong>B2C:</strong> 재사용 리더기 본체(1회 구매) + 주간 구독형 하이드로겔 패치 및 응급 카트리지</li>
+              <li><strong>B2B:</strong> 합법적 비식별 시계열 혈당·쇼크 전조 데이터를 글로벌 제약사 및 DTx R&amp;D 부서에 제공</li>
+            </ul>
+          </div>
+          <div>
+            <strong style="display: block; margin-bottom: 6px;">🛡️ 규제 우회 및 시장 방어력</strong>
+            <ul class="bullet-list">
+              <li><strong>1단계(신속 진입):</strong> 혈당 추세 모니터링 웰니스 기기로 먼저 출시해 실사용 데이터 축적</li>
+              <li><strong>2단계(본격 확장):</strong> 축적 데이터 기반 저혈당 쇼크 예측 SaMD 및 글루카곤 투여 의료기기 확증 임상</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
